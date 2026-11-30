@@ -1,15 +1,16 @@
 # Control de Gastos Personales
 
-Aplicación web académica para registrar ingresos y gastos, organizarlos por categorías y consultar su evolución. El proyecto actual está implementado en PHP con arquitectura MVC y una base de datos MySQL.
+Aplicación web académica de control financiero personal, implementada en PHP con arquitectura MVC y MySQL. Permite que cada usuario registre sus ingresos, gastos y categorías, y consulte reportes y estadísticas de su propia cuenta.
 
 ## Funcionalidades
 
 - Registro, inicio y cierre de sesión.
+- Autenticación y gestión de la cuenta de usuario.
 - Gestión de categorías propias para ingresos y gastos.
 - Registro, edición, consulta y eliminación de movimientos.
-- Dashboard con saldos, gráficas y filtros por período.
-- Reportes con filtros y descarga CSV.
-- Edición del perfil, cambio de contraseña y preferencia de tema claro u oscuro.
+- Dashboard con saldos, gráficas y filtros por período; exportación de estadísticas en CSV, JSON y Excel XLSX.
+- Reportes de movimientos con filtros por fecha, tipo, categoría y descripción; descarga en CSV y PDF.
+- Cambio de contraseña y preferencia de tema claro u oscuro.
 
 Los datos de cada cuenta se consultan y modifican en el contexto del usuario autenticado. No se incluyen usuarios ni movimientos de demostración.
 
@@ -18,14 +19,14 @@ Los datos de cada cuenta se consultan y modifican en el contexto del usuario aut
 - PHP 8.2 o superior, con PDO.
 - MySQL o MariaDB compatible con el esquema incluido.
 - Composer para el autoload PSR-4 y dependencias PHP.
+- FPDF (`setasign/fpdf`) para los reportes PDF.
+- PhpSpreadsheet (`phpoffice/phpspreadsheet`) para libros Excel XLSX con cuatro hojas: Resumen general, Comparación mensual, Gastos por categoría y Evolución del saldo.
 - Bootstrap 5.3 y CSS propio.
 - JavaScript y Chart.js 4 (cargados desde CDN).
 
-Composer también declara `setasign/fpdf`, pero el código actual no genera archivos PDF. No hay una funcionalidad PDF disponible en la aplicación.
-
 ## Requisitos
 
-- PHP 8.2 o superior con las extensiones `pdo_mysql`, `gd` y `zlib`. `gd` y `zlib` son requisitos de la dependencia FPDF declarada en Composer.
+- PHP 8.2 o superior con `pdo_mysql`, `gd`, `zlib`, `mbstring`, `fileinfo`, `zip` y las extensiones XML requeridas por PhpSpreadsheet (`dom`, `libxml`, `simplexml`, `xml`, `xmlreader`, `xmlwriter`); también se requieren `ctype`, `filter` e `iconv`.
 - MySQL o MariaDB con InnoDB y soporte para `CHECK` (MySQL 8.0.16+ o MariaDB 10.2.1+).
 - Composer 2.
 - Servidor web compatible con PHP (Apache/Nginx configurado para PHP) o el servidor integrado de PHP para desarrollo.
@@ -42,7 +43,7 @@ Desde la terminal:
    cd Proyecto-5-Aplicaci-n-de-control-de-gastos-personales
    ```
 
-2. Instala las dependencias:
+2. Activa las extensiones PHP indicadas en la CLI y en el runtime web antes de instalar las dependencias. PhpSpreadsheet requiere, entre otras, `mbstring` y `fileinfo`. Después instala las dependencias:
 
    ```bash
    composer install
@@ -68,28 +69,36 @@ Desde la terminal:
 
 5. Configura Apache o Nginx para que el directorio público del sitio sea `public/`. No expongas la raíz del repositorio como document root. El archivo `public/index.php` es el front controller; el servidor debe dirigir las rutas de la aplicación a ese archivo. El servidor integrado de PHP aplica el fallback de rutas automáticamente.
 
-6. Inicia la aplicación localmente desde la raíz del repositorio:
+6. Inicia la aplicación localmente desde la raíz del repositorio. Si `mbstring` y `fileinfo` ya están habilitadas en el PHP CLI:
 
    ```bash
    php -S 127.0.0.1:8000 -t public
+   ```
+
+   Si están disponibles en la carpeta `ext` de PHP, pero no se cargan automáticamente, puedes habilitarlas solo para el servidor integrado:
+
+   ```bash
+   php -d extension=mbstring -d extension=fileinfo -S 127.0.0.1:8000 -t public
    ```
 
    Abre <http://127.0.0.1:8000>. Registra una cuenta desde **Crear una cuenta**; no hay credenciales de demostración.
 
 Para comprobar solo la conexión de base de datos, ejecuta `php database/check_connection.php` después de configurar `.env`.
 
+Si actualizas una instalación existente, sigue el [procedimiento de migración de categorías](database/migrations/README.md) después de completar las comprobaciones previas y crear un respaldo reciente. La base de datos usada durante el desarrollo ya tiene este cambio aplicado y verificado; las demás instalaciones existentes deben aplicarlo explícitamente.
+
 ## Uso
 
 - **Registro e inicio de sesión:** crea una cuenta con nombre, correo y contraseña de al menos 8 caracteres; luego inicia sesión con esos datos. El cierre de sesión se realiza desde el botón de navegación.
 - **Categorías:** crea categorías de tipo ingreso o gasto; puedes asignarles un color. Una categoría con movimientos asociados no se puede eliminar y no puede cambiar de tipo.
 - **Ingresos y gastos:** registra un movimiento con categoría del mismo tipo, valor positivo, fecha y descripción opcional. La lista permite filtrar por fechas, categoría y tipo; los movimientos propios se pueden editar y eliminar.
-- **Dashboard:** consulta ingresos, gastos, saldo y movimientos del período. El filtro ofrece historial completo, mes actual, mes anterior, año actual o rango personalizado. Las gráficas presentan comparación mensual, gastos por categoría y evolución del saldo.
-- **Reportes:** filtra movimientos por fechas, tipo, categoría y texto de descripción. La descarga exporta el resultado filtrado como CSV delimitado por punto y coma y codificado en UTF-8.
+- **Dashboard:** consulta ingresos, gastos, saldo y movimientos del período. El filtro ofrece historial completo, mes actual, mes anterior, año actual o rango personalizado. Las gráficas presentan comparación mensual, gastos por categoría y evolución del saldo. Las estadísticas se descargan como CSV UTF-8, JSON o XLSX; el libro XLSX incluye cuatro hojas de resumen y detalle.
+- **Reportes:** filtra movimientos por fechas, tipo, categoría y texto de descripción. Puedes descargar el detalle filtrado como CSV UTF-8 delimitado por punto y coma o como PDF con filtros, resumen y tabla de movimientos.
 - **Configuración:** actualiza nombre y correo, cambia la contraseña validando la contraseña actual y guarda la preferencia de tema en la base de datos para conservarla al iniciar sesión de nuevo.
 
 ## Pruebas
 
-Las pruebas de integración existentes requieren Composer instalado, las extensiones PHP indicadas y una base MySQL **desechable** creada con `database/schema.sql`. Configura `.env` para esa base antes de ejecutarlas. Las pruebas insertan cuentas y movimientos y los eliminan al finalizar; no las ejecutes contra una base con datos que quieras conservar.
+Las pruebas de integración existentes requieren Composer, las extensiones PHP indicadas y una base MySQL **desechable** creada con `database/schema.sql`. Configura `.env` para esa base antes de ejecutarlas. Estas pruebas insertan cuentas y movimientos y los eliminan al finalizar; no las ejecutes contra una base con datos que quieras conservar. Las pruebas de exportación sin base de datos están documentadas en [`tests/README.md`](tests/README.md).
 
 Ejecuta cada archivo desde la raíz del proyecto:
 
@@ -112,7 +121,7 @@ app/
   Controllers/  Acciones de las rutas y validación de entradas
   Middleware/  Reglas de acceso
   Models/      Consultas y persistencia mediante PDO
-  Services/    Router y sesiones/CSRF
+  Services/    Router, sesiones/CSRF y generación de exportaciones
   Views/       Pantallas y layout compartido
 database/      Esquema SQL y comprobación de conexión
 docs/          Notas de arquitectura
@@ -133,7 +142,7 @@ No se observa limitación de intentos de inicio de sesión ni protección automa
 
 ## Nota de configuración versionada
 
-Aunque `.gitignore` contiene la regla `.env`, `.env` ya aparece en el índice actual de Git y por eso la regla no lo excluye del repositorio. Antes de publicar o compartir la rama, hay que retirar ese archivo del control de versiones conservando la copia local y revisar si contiene secretos que deban rotarse. No edites ni borres la configuración local durante la instalación.
+`.env` está excluido por `.gitignore`; conserva allí las credenciales locales y no agregues ese archivo ni otros secretos al repositorio. Usa `.env.example` como plantilla y configura sus valores para cada entorno.
 
 ## Archivos heredados
 

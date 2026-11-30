@@ -1,11 +1,49 @@
 # Pruebas y validación manual
 
-## Requisitos para las pruebas automatizadas
+## Requisitos
 
-Las pruebas de integración necesitan PHP 8.2+, Composer, `pdo_mysql` y una base MySQL desechable creada con `database/schema.sql`. Configura `.env` para apuntar a esa base. **No las ejecutes en una base con información que quieras conservar.** Las pruebas crean usuarios y movimientos y los eliminan al terminar. Ejecuta un archivo por vez desde la raíz del proyecto:
+- PHP 8.2 o superior y Composer 2.
+- Extensiones PHP requeridas por las dependencias, incluida `pdo_mysql` para las pruebas de integración.
+- PhpSpreadsheet necesita `mbstring` y `fileinfo` además de extensiones como `zip` y XML. Si están instaladas pero no se cargan en PHP CLI, habilítalas para cada comando con `-d`.
+- Las pruebas de integración requieren una base MySQL **desechable** creada con `database/schema.sql`. Configura `.env` para esa base antes de ejecutarlas.
+
+Si `mbstring` y `fileinfo` ya están habilitadas para PHP CLI, instala las dependencias y ejecuta las pruebas unitarias de exportación así:
 
 ```bash
 composer install
+php tests/dashboard_export.php
+php tests/dashboard_xlsx.php
+php tests/report_pdf.php
+```
+
+Si PHP CLI no carga esas extensiones pero están disponibles en su directorio `ext`, se pueden activar solo para los comandos que las necesitan:
+
+```bash
+php -d extension=mbstring -d extension=fileinfo composer.phar install
+php tests/dashboard_export.php
+php -d extension=mbstring -d extension=fileinfo tests/dashboard_xlsx.php
+php tests/report_pdf.php
+```
+
+Adapta la ruta a `composer.phar` a la instalación local. También puedes activar las extensiones en el `php.ini` que usa CLI y luego volver a ejecutar `composer install` y las pruebas normalmente. Para el servidor integrado, si las extensiones no están habilitadas en la configuración de PHP:
+
+```bash
+php -d extension=mbstring -d extension=fileinfo -S 127.0.0.1:8000 -t public
+```
+
+## Pruebas de exportación sin base de datos
+
+- `tests/dashboard_export.php`: períodos predefinidos y personalizados, entradas inválidas, salida CSV/JSON, UTF-8, protección de fórmulas y períodos vacíos.
+- `tests/dashboard_xlsx.php`: genera y vuelve a abrir el XLSX; verifica las cuatro hojas, valores, formato monetario, fechas, categorías y hojas sin datos. No consulta la base de datos.
+- `tests/report_pdf.php`: genera y revisa el PDF, caracteres acentuados, filtros suministrados, resultado vacío y varias páginas. No consulta la base de datos.
+
+Estas pruebas validan los generadores y la resolución de períodos; no simulan una petición HTTP autenticada a las rutas de descarga.
+
+## Pruebas de integración con base de datos
+
+Los siguientes scripts usan la conexión configurada en `.env`:
+
+```bash
 php tests/authentication.php
 php tests/categories.php
 php tests/movements.php
@@ -14,25 +52,25 @@ php tests/reports.php
 php tests/settings.php
 ```
 
-Cada archivo prueba, respectivamente: alta y hash de contraseñas; CRUD y aislamiento de categorías; CRUD, compatibilidad de categoría y filtros de movimientos; períodos, estadísticas y aislamiento del dashboard; filtros y resúmenes de reportes; perfil, contraseña, tema y utilidades CSRF.
+Comprueban autenticación del modelo; CRUD y aislamiento de categorías; movimientos, compatibilidad de categoría y filtros; períodos, cálculos y aislamiento del dashboard; filtros y resúmenes de reportes; y perfil, contraseña, tema y utilidades CSRF.
 
-`tests/reports.php` verifica el BOM y reproduce la regla de escape de celdas de fórmula en un CSV temporal. No llama al controlador ni comprueba la respuesta HTTP real de `/reportes/exportar`.
+**No ejecutes estas pruebas contra una base con datos que quieras conservar.** Crean usuarios, categorías y movimientos, y los eliminan al terminar. No las ejecutes contra `control_gastos`; usa una base desechable. No ejecutan migraciones.
 
-Para probar la conexión configurada, ejecuta `php database/check_connection.php`. El script requiere `.env`, Composer y un servidor MySQL accesible.
+`tests/reports.php` verifica filtros y consultas del modelo, y reproduce la protección de celdas CSV en memoria. No hace una petición HTTP al endpoint `/reportes/exportar`.
 
-## Lista de comprobación manual en navegador
+## Lista de comprobación manual
 
-Inicia MySQL, configura `.env`, instala Composer y ejecuta `php -S 127.0.0.1:8000 -t public`. Prueba lo siguiente:
+Inicia MySQL, configura `.env` e inicia el servidor local con los requisitos de extensiones descritos arriba. Comprueba en el navegador:
 
-1. Sin iniciar sesión, abre `/` y confirma la redirección a `/login`. Abre una ruta inexistente y confirma la página 404.
-2. Registra una cuenta, cierra sesión e inicia con la contraseña correcta. Comprueba que una contraseña incorrecta no permite entrar y que el cierre de sesión vuelve a `/login`.
-3. Reenvía registro, inicio de sesión, cierre de sesión y un formulario CRUD sin `_csrf` o con un token modificado: deben responder 419 y no cambiar datos.
-4. Crea categorías de ingreso y gasto. Edita sus nombres y colores. Confirma que una categoría usada no se puede eliminar ni cambiar de tipo.
-5. Registra ingresos y gastos con fechas distintas. Comprueba edición y eliminación, además de filtros por fecha, tipo y categoría.
-6. Crea una segunda cuenta y confirma que no puede ver ni cambiar categorías o movimientos de la primera; prueba también un ID ajeno en una URL de edición.
-7. En el dashboard, recorre historial completo, mes actual, mes anterior, año actual y rango personalizado. Prueba fechas inválidas e invertidas. Contrasta saldos y gráficas con los movimientos ingresados.
-8. En reportes, combina filtros y compara totales y filas. Descarga el CSV y verifica que Excel/LibreOffice lo abra como UTF-8 delimitado por punto y coma. Como comprobación manual de fórmula, exporta una descripción que empiece con `=`, `+`, `-` o `@` y confirma que se antepone un apóstrofo.
-9. Cambia el perfil, cambia la contraseña usando la actual, y guarda tema claro y oscuro. Recarga y vuelve a iniciar sesión para confirmar que el tema persiste.
-10. En herramientas del navegador, revisa que textos de entrada se muestren como texto y no como HTML ejecutable.
+1. Sin sesión, abre `/` y confirma la redirección a `/login`; abre una ruta inexistente y confirma la respuesta 404.
+2. Registra una cuenta, inicia sesión y cierra sesión. Comprueba que una contraseña incorrecta no permite entrar.
+3. Envía formularios de autenticación y CRUD sin `_csrf` o con un token alterado; deben responder 419 y no cambiar datos.
+4. Crea categorías de ingreso y gasto; comprueba edición, colores y la protección de categorías con movimientos asociados.
+5. Registra ingresos y gastos con distintas fechas. Comprueba edición, eliminación y filtros por fecha, tipo y categoría.
+6. Crea una segunda cuenta y confirma que no ve ni cambia categorías o movimientos de la primera.
+7. En el dashboard, recorre historial completo, mes actual, mes anterior, año actual y rango personalizado; prueba fechas inválidas e invertidas. Descarga CSV, JSON y XLSX y compara el período y los valores con las tarjetas y gráficas.
+8. En reportes, combina filtros, compara resumen y movimientos, y descarga CSV y PDF. Comprueba caracteres acentuados y resultado sin movimientos.
+9. Cambia el perfil, la contraseña y el tema; confirma que las preferencias persisten al volver a iniciar sesión.
+10. Revisa que los textos de entrada se muestren como texto y no como HTML ejecutable.
 
-Las pruebas automatizadas de modelos no sustituyen estos recorridos HTTP. Para Apache/Nginx, repite las rutas con el document root configurado en `public/`.
+Las pruebas automatizadas de modelos no sustituyen estos recorridos HTTP. Para Apache o Nginx, verifica también que el document root sea `public/` y que su runtime PHP tenga las extensiones requeridas.
