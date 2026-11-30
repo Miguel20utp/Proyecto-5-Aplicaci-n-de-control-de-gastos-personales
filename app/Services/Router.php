@@ -24,12 +24,26 @@ final class Router
     public function dispatch(string $method, string $uri): void
     {
         $path = $this->normalize((string) (parse_url($uri, PHP_URL_PATH) ?: '/'));
-        $handler = $this->routes[strtoupper($method)][$path] ?? null;
-        if ($handler === null) {
+        $httpMethod = strtoupper($method);
+        if (!array_key_exists($path, $this->routes[$httpMethod] ?? [])) {
+            $allowedMethods = [];
+            foreach ($this->routes as $registeredMethod => $routes) {
+                if (array_key_exists($path, $routes)) {
+                    $allowedMethods[] = $registeredMethod;
+                }
+            }
+
+            if ($allowedMethods !== []) {
+                http_response_code(405);
+                header('Allow: ' . implode(', ', $allowedMethods));
+                return;
+            }
+
             http_response_code(404);
             (new HomeController())->notFound();
             return;
         }
+        $handler = $this->routes[$httpMethod][$path];
         if (is_array($handler) && is_string($handler[0])) {
             $handler = [new $handler[0](), $handler[1]];
         }
