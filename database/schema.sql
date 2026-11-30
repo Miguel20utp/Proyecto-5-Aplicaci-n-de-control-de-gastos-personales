@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
 
 CREATE TABLE IF NOT EXISTS categorias (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    usuario_id BIGINT UNSIGNED NULL,
+    usuario_id BIGINT UNSIGNED NOT NULL,
     nombre VARCHAR(80) NOT NULL,
     tipo ENUM('ingreso', 'gasto') NOT NULL,
     color CHAR(7) NULL,

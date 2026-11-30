@@ -33,7 +33,7 @@ final class CategoryController extends Controller
         [$name, $type, $color, $errors] = $this->input();
         if ($errors) { http_response_code(422); $this->form($errors, ['nombre' => $name, 'tipo' => $type, 'color' => $color]); return; }
         try { $this->model()->create($this->userId(), $name, $type, $color); }
-        catch (PDOException $exception) { if ($exception->getCode() !== '23000') throw $exception; http_response_code(422); $this->form(['Ya existe una categoría con ese nombre y tipo.'], ['nombre' => $name, 'tipo' => $type, 'color' => $color]); return; }
+        catch (PDOException $exception) { if (!isset($exception->errorInfo[1]) || (int) $exception->errorInfo[1] !== 1062) throw $exception; http_response_code(422); $this->form(['Ya existe una categoría con ese nombre y tipo.'], ['nombre' => $name, 'tipo' => $type, 'color' => $color]); return; }
         Session::flash('success', 'La categoría fue creada.');
         header('Location: /categorias', true, 303);
     }
@@ -57,7 +57,7 @@ final class CategoryController extends Controller
         [$name, $type, $color, $errors] = $this->input();
         if ($errors) { http_response_code(422); $this->form($errors, ['id' => $id, 'nombre' => $name, 'tipo' => $type, 'color' => $color], true); return; }
         try { $result = $model->updateForUser($id, $this->userId(), $name, $type, $color); }
-        catch (PDOException $exception) { if ($exception->getCode() !== '23000') throw $exception; http_response_code(422); $this->form(['Ya existe una categoría con ese nombre y tipo.'], ['id' => $id, 'nombre' => $name, 'tipo' => $type, 'color' => $color], true); return; }
+        catch (PDOException $exception) { if (!isset($exception->errorInfo[1]) || (int) $exception->errorInfo[1] !== 1062) throw $exception; http_response_code(422); $this->form(['Ya existe una categoría con ese nombre y tipo.'], ['id' => $id, 'nombre' => $name, 'tipo' => $type, 'color' => $color], true); return; }
         if ($result === 'not_found') { http_response_code(404); $this->notFound(); return; }
         if ($result === 'has_movements') { http_response_code(422); $this->form(['No se puede cambiar el tipo de una categoría que tiene movimientos asociados.'], ['id' => $id, 'nombre' => $name, 'tipo' => $type, 'color' => $color], true); return; }
         Session::flash('success', 'La categoría fue actualizada.');
@@ -72,9 +72,10 @@ final class CategoryController extends Controller
         $model = $this->model();
         $category = $model->findForUser($id, $this->userId());
         if (!$category) { http_response_code(404); $this->notFound(); return; }
-        if ($model->hasMovements($id, $this->userId())) {
+        $result = $model->deleteForUser($id, $this->userId());
+        if ($result === 'has_movements') {
             Session::flash('error', 'No se puede eliminar esta categoría porque tiene movimientos asociados.');
-        } elseif (!$model->deleteForUser($id, $this->userId())) {
+        } elseif ($result === 'not_found') {
             Session::flash('error', 'No se pudo eliminar la categoría. Actualiza la página e inténtalo de nuevo.');
         } else { Session::flash('success', 'La categoría fue eliminada.'); }
         header('Location: /categorias', true, 303);
