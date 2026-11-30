@@ -7,6 +7,7 @@ use App\Config\Database;
 use App\Middleware\AuthMiddleware;
 use App\Models\Category;
 use App\Models\Report;
+use App\Services\ReportPdf;
 use DateTimeImmutable;
 
 final class ReportController extends Controller
@@ -45,6 +46,38 @@ final class ReportController extends Controller
             fputcsv($output, [$row['fecha'], $row['tipo'], $this->safeCell((string) $row['categoria']), $this->safeCell((string) ($row['descripcion'] ?? '')), $row['monto']], ';');
         }
         fclose($output);
+    }
+
+    public function exportPdf(): void
+    {
+        AuthMiddleware::requireUser();
+        $filters = $this->filters($_GET);
+        $errors = $this->validate($filters);
+        if ($errors) {
+            http_response_code(422);
+            header('Content-Type: text/plain; charset=UTF-8');
+            echo implode("\n", $errors);
+            return;
+        }
+
+        $userId = (int) $_SESSION['user']['id'];
+        $model = new Report(Database::connection());
+        $movements = $model->movementsForUser($userId, $filters);
+        $summary = $model->summaryForUser($userId, $filters);
+        $category = $filters['categoria_id'] === '' ? null : (new Category(Database::connection()))->findForUser((int) $filters['categoria_id'], $userId);
+        $pdf = ReportPdf::generate(
+            (string) ($_SESSION['user']['nombre'] ?? ''),
+            $filters,
+            $category['nombre'] ?? null,
+            $summary,
+            $movements
+        );
+
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: attachment; filename="reporte-movimientos.pdf"');
+        header('Content-Length: ' . strlen($pdf));
+        header('X-Content-Type-Options: nosniff');
+        echo $pdf;
     }
 
     private function safeCell(string $value): string

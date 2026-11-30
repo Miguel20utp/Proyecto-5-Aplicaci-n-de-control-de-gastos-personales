@@ -34,6 +34,9 @@ set_error_handler(static function (int $severity, string $message, string $file,
 
 $router = new Router();
 $router->get('/', [DashboardController::class, 'index']);
+$router->get('/dashboard/exportar/csv', [DashboardController::class, 'exportCsv']);
+$router->get('/dashboard/exportar/json', [DashboardController::class, 'exportJson']);
+$router->get('/dashboard/exportar/xlsx', [DashboardController::class, 'exportXlsx']);
 $router->get('/register', [AuthController::class, 'registerForm']);
 $router->post('/register', [AuthController::class, 'register']);
 $router->get('/login', [AuthController::class, 'loginForm']);
@@ -53,6 +56,7 @@ $router->post('/movimientos/actualizar', [MovementController::class, 'update']);
 $router->post('/movimientos/eliminar', [MovementController::class, 'delete']);
 $router->get('/reportes', [ReportController::class, 'index']);
 $router->get('/reportes/exportar', [ReportController::class, 'export']);
+$router->get('/reportes/exportar-pdf', [ReportController::class, 'exportPdf']);
 $router->get('/configuracion', [SettingsController::class, 'index']);
 $router->post('/configuracion/perfil', [SettingsController::class, 'profile']);
 $router->post('/configuracion/contrasena', [SettingsController::class, 'password']);

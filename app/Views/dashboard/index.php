@@ -69,6 +69,19 @@
         <button class="btn btn-primary flex-grow-1" type="submit">Aplicar</button>
         <a class="btn btn-outline-secondary" href="/">Restablecer</a>
       </div>
+
+      <div class="col-12 d-flex flex-wrap gap-2">
+        <?php $exportQuery = http_build_query($filters); ?>
+        <a class="btn btn-success" href="/dashboard/exportar/csv?<?= htmlspecialchars($exportQuery, ENT_QUOTES, 'UTF-8') ?>">
+          Descargar estadísticas CSV
+        </a>
+        <a class="btn btn-outline-primary" href="/dashboard/exportar/json?<?= htmlspecialchars($exportQuery, ENT_QUOTES, 'UTF-8') ?>">
+          Descargar estadísticas JSON
+        </a>
+        <a class="btn btn-outline-info" href="/dashboard/exportar/xlsx?<?= htmlspecialchars($exportQuery, ENT_QUOTES, 'UTF-8') ?>">
+          Descargar Excel (.xlsx)
+        </a>
+      </div>
     </form>
   </article>
 

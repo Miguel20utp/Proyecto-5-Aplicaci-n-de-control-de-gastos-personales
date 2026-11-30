@@ -3,7 +3,7 @@
   <header class="mb-4">
     <span class="badge text-bg-success-subtle mb-2">Consultas y exportación</span>
     <h1 class="h2 fw-bold mb-1">Reportes</h1>
-    <p class="text-secondary mb-0">Filtra tus movimientos y descarga el resultado en CSV.</p>
+    <p class="text-secondary mb-0">Filtra tus movimientos y descarga el reporte en CSV o PDF.</p>
   </header>
 
   <?php if ($errors): ?>
@@ -68,9 +68,12 @@
         <a class="btn btn-outline-secondary" href="/reportes">Limpiar</a>
       </div>
 
-      <div class="col-12">
+      <div class="col-12 d-flex flex-wrap gap-2">
         <a class="btn btn-success" href="/reportes/exportar?<?= htmlspecialchars(http_build_query($filters), ENT_QUOTES, 'UTF-8') ?>">
           Descargar CSV
+        </a>
+        <a class="btn btn-outline-danger" href="/reportes/exportar-pdf?<?= htmlspecialchars(http_build_query($filters), ENT_QUOTES, 'UTF-8') ?>">
+          Descargar PDF
         </a>
       </div>
 
