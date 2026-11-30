@@ -14,3 +14,6 @@ composer.phar
 .idea/
 .DS_Store
 Thumbs.db
+
+# Archivos privados
+Credenciales.txt
